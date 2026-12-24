@@ -1,102 +1,93 @@
 # hefev
 
-Small TypeScript command for date sort across YAML documents, written so the output can be committed and diffed.
+A tiny Python checker: posix convert for locale identifiers, readable in one sitting.
 
-hefev - date sort for YAML documents, in TypeScript
-
+Posix convert checks for locale identifiers (python, single file, no dependencies)
 
 ## Documentation
 
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about date sort
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/gomyx/hefev/releases) and [wiki](https://github.com/gomyx/hefev/wiki)
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
-## Running it
+## The problem
+
+BCP 47 tags use hyphens while POSIX locales use underscores. That alone justifies a check. Add the fact that fallback chains decide what a user sees when a translation is missing.
+
+## Quick start
 
 ```sh
-npx hefev sample.yaml
+python -m hefev sample.locale
 ```
 
 From code:
 
-```ts
-import { run } from "./index";
+```python
+from main import run
 
-process.exitCode = run(["--fail-fast", "sample.yaml"]);
+code = run(["--stop", "sample.locale"])
+raise SystemExit(code)
 ```
 
-Exit codes: 0 clean, 1 findings, 2 unreadable input.
+Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
 
-## Motivation
+## Checks
 
-The short version: YAML 1.1 and 1.2 disagree on octal literals and boolean spellings. Also, a document can hold several streams separated by ---.
+- Script subtags like zh-Hant matter more than region for Chinese.
+- Sorting order depends on locale, not on code point order.
+- Plural rules vary: some languages have six plural forms.
+- Number formatting swaps comma and period between locales.
 
-## Getting it
+## Setup
 
 ```sh
-npm install github:gomyx/hefev
+pip install git+https://github.com/gomyx/hefev
 ```
 
-Single file, standard library only. Works on Node 20 or newer.
+Zero dependencies; requires Python 3.10 or newer.
 
-## What it catches
-
-- The Norway problem: unquoted NO, off and y become booleans under YAML 1.1.
-- Anchors and aliases can expand exponentially (the billion laughs pattern).
-- Merge keys (<<) are a 1.1 extension that some 1.2 parsers drop.
-- Tabs are not allowed for indentation, only spaces.
-
-## Flags
+## Command-line options
 
 | Option | Effect |
 |---|---|
-| `--limit N` | inspect at most N documents |
-| `--format ndjson` | one JSON object per finding |
-| `--fail-fast` | stop at the first finding |
+| `--apply` | write fixes to a new file |
+| `--from-stdin` | take input on standard input |
+| `--stop` | halt after the first failing check |
+| `--first N` | check only the first N locales |
 
-## Known gaps
+## Not supported
 
-Speed is secondary to correct, repeatable results.
+Pathological inputs may be slow; correctness wins.
 
-## Questions
+## Reporting issues
 
-**Why one file?**
-So it can be vendored into a repo and reviewed in a few minutes.
+Please paste the exact input; most bugs are edge cases.
 
-**Does it work in pipelines?**
-That is the main use. Check the exit code, or parse the ndjson.
+## Reference
 
+BCP 47 tags use hyphens while POSIX locales use underscores. Fallback chains decide what a user sees when a translation is missing. Script subtags like zh-Hant matter more than region for Chinese. Sorting order depends on locale, not on code point order. Plural rules vary: some languages have six plural forms. Number formatting swaps comma and period between locales.
 
-## Helping out
-
-If it mis-reports something, attach the input; that is all I need.
-
-## Notes on YAML documents
-
-YAML 1.1 and 1.2 disagree on octal literals and boolean spellings. A document can hold several streams separated by ---. The Norway problem: unquoted NO, off and y become booleans under YAML 1.1. Anchors and aliases can expand exponentially (the billion laughs pattern). Merge keys (<<) are a 1.1 extension that some 1.2 parsers drop. Tabs are not allowed for indentation, only spaces.
-
-## Sample output
+## Example run
 
 ```
-hefev [repair] document #1: YAML 1.1 and 1.2 disagree on octal literals and boolean spel
-hefev [repair] document #2: a document can hold several streams separated by ---
-hefev [pass] document #3: the Norway problem: unquoted NO, off and y become booleans u
-hefev [repair] document #4: anchors and aliases can expand exponentially (the billion la
-hefev [note] document #5: merge keys (<<) are a 1.1 extension that some 1.2 parsers dr
-hefev [pass] document #6: tabs are not allowed for indentation, only spaces
+[FIXABLE] hefev locale=1 BCP 47 tags use hyphens while POSIX locales use underscores
+[FIXABLE] hefev locale=2 fallback chains decide what a user sees when a translation i
+[WARN] hefev locale=3 script subtags like zh-Hant matter more than region for Chin
+[FIXABLE] hefev locale=4 sorting order depends on locale, not on code point order
+[WARN] hefev locale=5 plural rules vary: some languages have six plural forms
+[FIXABLE] hefev locale=6 number formatting swaps comma and period between locales
+[WARN] hefev locale=7 BCP 47 tags use hyphens while POSIX locales use underscores
+[FIXABLE] hefev locale=8 fallback chains decide what a user sees when a translation i
+[FIXABLE] hefev locale=9 script subtags like zh-Hant matter more than region for Chin
 ```
 
-## Tests
+## How it is tested
 
-Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
+Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
 
-## Choices made
+## Principles
 
-Findings go to stdout, diagnostics to stderr. Strict by default, with flags to loosen. Flags only, no config file.
+Everything is a command-line option. Unclear input is flagged rather than interpreted. Fails closed; options open it up.
 
-## History
+## Releases
 
-- v0.1.0: initial tagged release.
+- No release yet.
